@@ -39,6 +39,12 @@ You will need Go 1.27+ installed. After cloning the repo, run:
 go build
 ```
 
+On Windows, build as a GUI app (no console window):
+
+```
+go build -ldflags="-H windowsgui" -o EncryptedNotepad2.exe
+```
+
 and run:
 
 ```

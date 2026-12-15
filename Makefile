@@ -8,7 +8,11 @@ clean:
 	rm -rf dist
 
 EncryptedNotepad: *.go
-	go build
+ifeq ($(OS),Windows_NT)
+	go build -ldflags="-H windowsgui" -o EncryptedNotepad2.exe
+else
+	go build -o EncryptedNotepad
+endif
 
 dist:
 	mkdir -p dist
