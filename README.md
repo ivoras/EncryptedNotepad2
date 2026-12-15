@@ -57,6 +57,10 @@ For Linux builds, you'll also need the following packages installed before build
 
 * `xorg-dev`
 
+## CI builds
+
+GitHub Actions builds Linux and Windows binaries on every push/PR to `master` (only the latest CI artifacts are kept). Pushing a version tag (`v*`, e.g. `v0.6`) publishes a permanent [GitHub Release](https://github.com/ivoras/EncryptedNotepad2/releases) with those binaries.
+
 # Encryption
 
 The files are encrypted using AES-256 and stored in the PGP/OpenPGP `.asc` format, that is interoperable with any other tool using the same standard. The OpenPGP and general crypto libraries used are:

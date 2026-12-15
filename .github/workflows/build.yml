@@ -1,0 +1,140 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-latest
+            artifact_name: EncryptedNotepad2-linux-amd64
+            binary: EncryptedNotepad2
+          - name: windows
+            os: windows-latest
+            artifact_name: EncryptedNotepad2-windows-amd64
+            binary: EncryptedNotepad2.exe
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install Linux UI dependencies
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xorg-dev
+
+      - name: Build (Linux)
+        if: matrix.name == 'linux'
+        run: go build -trimpath -o "${{ matrix.binary }}" .
+
+      - name: Build (Windows GUI)
+        if: matrix.name == 'windows'
+        run: go build -trimpath -ldflags="-H windowsgui" -o "${{ matrix.binary }}" .
+
+      - name: Upload CI artifact
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Stage release binary
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          mkdir -p release
+          cp "${{ matrix.binary }}" "release/${{ matrix.binary }}"
+
+      - name: Upload release staging artifact
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.artifact_name }}
+          path: release/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 1
+
+  prune-ci-artifacts:
+    name: Keep only latest CI artifacts
+    needs: build
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete older CI artifacts with the same names
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          NAMES=(
+            EncryptedNotepad2-linux-amd64
+            EncryptedNotepad2-windows-amd64
+          )
+          for name in "${NAMES[@]}"; do
+            echo "Pruning older artifacts named: $name"
+            # Keep artifacts from this workflow run; delete all older ones with the same name.
+            gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts" \
+              --jq ".artifacts[]
+                | select(.name == \"$name\")
+                | select(.workflow_run.id != ${{ github.run_id }})
+                | .id" \
+            | while read -r id; do
+                [ -n "$id" ] || continue
+                echo "Deleting artifact id=$id ($name)"
+                gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$id" || true
+              done
+          done
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          notes="Encrypted Notepad II ${tag}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber
+          else
+            gh release create "$tag" release/* \
+              --title "$tag" \
+              --notes "$notes"
+          fi
