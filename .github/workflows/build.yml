@@ -26,10 +26,12 @@ jobs:
             os: ubuntu-latest
             artifact_name: EncryptedNotepad2-linux-amd64
             binary: EncryptedNotepad2
+            release_binary: EncryptedNotepad2-linux-amd64
           - name: windows
             os: windows-latest
             artifact_name: EncryptedNotepad2-windows-amd64
             binary: EncryptedNotepad2.exe
+            release_binary: EncryptedNotepad2-windows-amd64.exe
 
     steps:
       - name: Checkout
@@ -68,14 +70,14 @@ jobs:
         shell: bash
         run: |
           mkdir -p release
-          cp "${{ matrix.binary }}" "release/${{ matrix.binary }}"
+          cp "${{ matrix.binary }}" "release/${{ matrix.release_binary }}"
 
       - name: Upload release staging artifact
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.artifact_name }}
-          path: release/${{ matrix.binary }}
+          path: release/${{ matrix.release_binary }}
           if-no-files-found: error
           retention-days: 1
 
