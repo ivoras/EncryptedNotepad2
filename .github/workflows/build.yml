@@ -127,10 +127,13 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           notes="Encrypted Notepad II ${tag}"
+          # GH_REPO is required: this job has no checkout, and `gh release`
+          # otherwise tries to discover the repo via git.
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release/* --clobber
           else
