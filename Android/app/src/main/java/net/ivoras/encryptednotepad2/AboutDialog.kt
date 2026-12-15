@@ -41,9 +41,9 @@ object AboutDialog {
                 @Suppress("DEPRECATION")
                 context.packageManager.getPackageInfo(context.packageName, 0)
             }
-            packageInfo.versionName ?: "1.0"
+            packageInfo.versionName ?: "0.6"
         } catch (e: PackageManager.NameNotFoundException) {
-            "1.0"
+            "0.6"
         }
     }
 }

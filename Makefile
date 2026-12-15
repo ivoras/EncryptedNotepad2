@@ -1,5 +1,5 @@
-VERSION=0.5
-BUILDNO=8
+VERSION=0.6
+BUILDNO=9
 
 all: dist dist/README.html dist/screenshot.png dist/Icon.png dist/linux_x64 dist/linux_x64/EncryptedNotepad.tgz
 	true

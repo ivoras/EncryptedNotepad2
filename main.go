@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	. "modernc.org/tk9.0"
 	_ "modernc.org/tk9.0/themes/azure"
@@ -53,7 +54,7 @@ var iconExitData []byte
 
 const (
 	AppName    = "Encrypted Notepad 2"
-	AppVersion = "0.5"
+	AppVersion = "0.6"
 )
 
 const (
@@ -153,12 +154,33 @@ func main() {
 	// Set up window close handler
 	WmProtocol(App, "WM_DELETE_WINDOW", Command(handleExit))
 
+	// Focus the editor after the window is mapped. A synchronous Focus() before
+	// App.Wait() is lost on Windows (Wait deiconifies/centers; toolbar buttons
+	// would otherwise take first focus).
+	focusEditor := func() {
+		if app.textWidget != nil {
+			Focus(app.textWidget)
+		}
+	}
+	initialFocusDone := false
+	Bind(App, "<Map>", Command(func(e *Event) {
+		if initialFocusDone {
+			return
+		}
+		initialFocusDone = true
+		focusEditor()
+	}))
+	TclAfterIdle(focusEditor)
+	TclAfter(100*time.Millisecond, focusEditor)
+
 	App.Wait()
 }
 
 func createToolbar() {
-	// Configure flat toolbar button style (transparent background)
-	StyleConfigure("Toolbutton.TButton", Relief("flat"), Borderwidth(0), Padding("4"))
+	// Configure flat toolbar button style (transparent background).
+	// Takefocus(0) keeps startup/Tab focus on the editor / find box, not icons.
+	StyleConfigure("Toolbutton.TButton", Relief("flat"), Borderwidth(0), Padding("4"), Takefocus(0))
+	StyleConfigure("Toolbutton", Takefocus(0))
 	// Configure TFrame and TLabel background to match system
 	StyleConfigure("TFrame", Background(colorSystemButtonFace))
 	StyleConfigure("TLabel", Background(colorSystemButtonFace))
@@ -324,6 +346,7 @@ func createTextEditor(parent *TFrameWidget) {
 		Font("TkFixedFont"),
 		Width(80),
 		Height(25),
+		Takefocus(1),
 		Yscrollcommand(func(e *Event) { e.ScrollSet(vscroll) }),
 		Xscrollcommand(func(e *Event) { e.ScrollSet(app.hscroll) }),
 	)
@@ -802,6 +825,13 @@ func handleFindNext(fromStart bool) {
 		insertIndex := app.textWidget.Index("insert")
 		startCharIndex = textIndexToCharIndex(content, insertIndex) + 1
 	}
+	// Clamp so we never slice past the end (empty doc / cursor at EOF used to panic)
+	if startCharIndex < 0 {
+		startCharIndex = 0
+	}
+	if startCharIndex > len(contentLower) {
+		startCharIndex = len(contentLower)
+	}
 
 	// Search for the text starting from startCharIndex
 	foundPos := strings.Index(contentLower[startCharIndex:], searchLower)
@@ -849,7 +879,7 @@ func handleFindNext(fromStart bool) {
 	updateStatusBar()
 }
 
-// textIndexToCharIndex converts a Tk text index (line.column) to a character index
+// textIndexToCharIndex converts a Tk text index (line.column) to a byte index in content.
 func textIndexToCharIndex(content string, tkIndex string) int {
 	parts := strings.Split(tkIndex, ".")
 	if len(parts) != 2 {
@@ -859,26 +889,38 @@ func textIndexToCharIndex(content string, tkIndex string) int {
 	var line, col int
 	fmt.Sscanf(parts[0], "%d", &line)
 	fmt.Sscanf(parts[1], "%d", &col)
+	if line < 1 {
+		line = 1
+	}
+	if col < 0 {
+		col = 0
+	}
 
-	// Count characters up to the specified line
-	charIndex := 0
 	currentLine := 1
-	for i, ch := range content {
+	lineStart := 0
+	for i := 0; i < len(content); i++ {
 		if currentLine == line {
-			return charIndex + col
+			idx := lineStart + col
+			if idx > len(content) {
+				return len(content)
+			}
+			return idx
 		}
-		if ch == '\n' {
+		if content[i] == '\n' {
 			currentLine++
+			lineStart = i + 1
 		}
-		charIndex = i + 1
 	}
 
-	// If we're at the target line, add the column offset
 	if currentLine == line {
-		return charIndex + col
+		idx := lineStart + col
+		if idx > len(content) {
+			return len(content)
+		}
+		return idx
 	}
 
-	return charIndex
+	return len(content)
 }
 
 // charIndexToTextIndex converts a character index to a Tk text index (line.column)

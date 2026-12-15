@@ -6,7 +6,7 @@ This app works on old-fashioned files - not internal databases, not proprietary 
 
 # Current status
 
-Alpha version 0.4 - major features are done (de/encryption is complete), but there's space for improvement, especially in UX.
+Alpha version 0.6 - major features are done (de/encryption is complete), but there's space for improvement, especially in UX.
 
 # Experiment in sustainable Open Source
 
@@ -60,5 +60,7 @@ Encrypted Notepad II is written in Go, and that means it's mostly statically com
 
 # Changelog
 
+* v0.6 - Require Go 1.27; wipe session passwords from memory; Windows GUI build (no console); fix Find crash; focus editor on startup; dependency updates
+* v0.5 - Rewritten the desktop app with the TK UI, rewritten the Android app to be native
 * v0.4 - If the filename isn't given a file extension while saving, the default ".asc" extension will be used.
 

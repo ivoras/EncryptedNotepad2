@@ -4,7 +4,7 @@
 Type=Application
 
 # The version of the desktop entry specification to which this file conforms
-Version=0.5
+Version=0.6
 
 # The name of the application
 Name=Encrypted Notepad
