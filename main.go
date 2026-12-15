@@ -65,7 +65,7 @@ const (
 // AppState holds the application state
 type AppState struct {
 	currentFile     string
-	password        string
+	password        []byte // wiped when cleared; avoid string so memory can be zeroed
 	modified        bool
 	wordWrapEnabled bool
 	textWidget      *TextWidget
@@ -77,6 +77,33 @@ type AppState struct {
 
 var app AppState
 var colorSystemButtonFace = "SystemButtonFace"
+
+// wipeBytes overwrites b with zeros so the password does not linger in memory.
+func wipeBytes(b []byte) {
+	for i := range b {
+		b[i] = 0
+	}
+}
+
+func clearPassword() {
+	wipeBytes(app.password)
+	app.password = nil
+}
+
+// setPassword replaces the session password, wiping any previous value first.
+func setPassword(password []byte) {
+	clearPassword()
+	app.password = password
+}
+
+// trimPasswordNewline removes a trailing newline (if present) and zeros the trimmed byte.
+func trimPasswordNewline(password []byte) []byte {
+	if len(password) > 0 && password[len(password)-1] == '\n' {
+		password[len(password)-1] = 0
+		password = password[:len(password)-1]
+	}
+	return password
+}
 
 func main() {
 	if runtime.GOOS == "linux" {
@@ -450,7 +477,7 @@ func handleNew() {
 
 	app.textWidget.Delete("1.0", "end")
 	app.currentFile = ""
-	app.password = ""
+	clearPassword()
 	app.modified = false
 	app.textWidget.SetModified(false) // Reset widget's internal modified state
 	// Position cursor at line 1, column 1
@@ -488,19 +515,15 @@ func handleOpen() {
 	// Check if file contains PGP message header
 	if strings.HasPrefix(strings.TrimSpace(content), pgpMessageHeader) {
 		// Encrypted file - ask for password and decrypt
-		password := askPassword("Enter Password", "Enter the password to decrypt the file:", false)
-		if len(password) > 1 {
-			if password[len(password)-1] == '\n' {
-				password = password[:len(password)-1]
-			}
-		}
-		if password == "" {
+		password := trimPasswordNewline(askPassword("Enter Password", "Enter the password to decrypt the file:", false))
+		if len(password) == 0 {
 			return
 		}
 
 		// Decrypt the content
 		plaintext, err := DecryptText(content, password)
 		if err != nil {
+			wipeBytes(password)
 			MessageBox(Icon("error"), Title("Decryption Error"), Msg(fmt.Sprintf("Failed to decrypt file: %v\n\nMake sure you entered the correct password.", err)))
 			return
 		}
@@ -509,13 +532,13 @@ func handleOpen() {
 		app.textWidget.Delete("1.0", "end")
 		app.textWidget.Insert("1.0", plaintext)
 		app.currentFile = filename
-		app.password = password
+		setPassword(password)
 	} else {
 		// Plain text file - open directly without decryption
 		app.textWidget.Delete("1.0", "end")
 		app.textWidget.Insert("1.0", content)
 		app.currentFile = filename
-		app.password = "" // No password for plain text files
+		clearPassword() // No password for plain text files
 	}
 
 	app.modified = false
@@ -534,12 +557,12 @@ func handleSave() {
 	}
 
 	// If we don't have a password yet, ask for one
-	if app.password == "" {
+	if len(app.password) == 0 {
 		password := askPassword("Set Password", "Enter a password to encrypt the file:", true)
-		if password == "" {
+		if len(password) == 0 {
 			return
 		}
-		app.password = password
+		setPassword(password)
 	}
 
 	saveFile(app.currentFile, app.password)
@@ -562,16 +585,16 @@ func handleSaveAs() {
 
 	// Always ask for a new password on Save As
 	password := askPassword("Set Password", "Enter a password to encrypt the file:", true)
-	if password == "" {
+	if len(password) == 0 {
 		return
 	}
 
 	app.currentFile = filename
-	app.password = password
-	saveFile(filename, password)
+	setPassword(password)
+	saveFile(filename, app.password)
 }
 
-func saveFile(filename, password string) {
+func saveFile(filename string, password []byte) {
 	// Get the text content
 	contentParts := app.textWidget.Get("1.0", "end-1c")
 	content := ""
@@ -599,9 +622,10 @@ func saveFile(filename, password string) {
 	updateLeftStatus()
 }
 
-// Password dialog using TEntry with Show("*") for password masking
+// Password dialog using TEntry with Show("*") for password masking.
+// Returns a mutable []byte copy so callers can wipe it; clears the entry widgets before closing.
 
-func askPassword(title, message string, confirm bool) string {
+func askPassword(title, message string, confirm bool) []byte {
 	// Create a toplevel dialog
 	dialog := Toplevel()
 	dialog.WmTitle(title)
@@ -609,7 +633,7 @@ func askPassword(title, message string, confirm bool) string {
 	WmTransient(dialog, App)
 	dialog.SetResizable(false, false)
 
-	var result string
+	var result []byte
 
 	// Main frame
 	frame := dialog.TFrame(Padding("20"))
@@ -653,7 +677,12 @@ func askPassword(title, message string, confirm bool) string {
 				return
 			}
 		}
-		result = pwd
+		result = []byte(pwd)
+		// Clear entry widgets so the password is not left in the UI variables
+		passwordEntry.Configure(Textvariable(""))
+		if confirmEntry != nil {
+			confirmEntry.Configure(Textvariable(""))
+		}
 		okPressed = true
 		Destroy(dialog)
 	}
@@ -662,6 +691,10 @@ func askPassword(title, message string, confirm bool) string {
 	Grid(okBtn, Row(0), Column(0), Padx("0 5"))
 
 	cancelBtn := btnFrame.TButton(Txt("Cancel"), Width(10), Command(func() {
+		passwordEntry.Configure(Textvariable(""))
+		if confirmEntry != nil {
+			confirmEntry.Configure(Textvariable(""))
+		}
 		Destroy(dialog)
 	}))
 	Grid(cancelBtn, Row(0), Column(1))
@@ -673,6 +706,10 @@ func askPassword(title, message string, confirm bool) string {
 
 	// Bind Escape key to Cancel
 	Bind(dialog, "<Escape>", Command(func(e *Event) {
+		passwordEntry.Configure(Textvariable(""))
+		if confirmEntry != nil {
+			confirmEntry.Configure(Textvariable(""))
+		}
 		Destroy(dialog)
 	}))
 
@@ -690,7 +727,7 @@ func askPassword(title, message string, confirm bool) string {
 	if okPressed {
 		return result
 	}
-	return ""
+	return nil
 }
 
 // Confirm discard changes dialog
@@ -923,5 +960,6 @@ func handleExit() {
 			return
 		}
 	}
+	clearPassword()
 	Destroy(App)
 }

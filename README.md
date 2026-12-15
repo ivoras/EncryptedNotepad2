@@ -33,7 +33,7 @@ This is an open source app developed on GitHub. What you are buying here are the
 
 # Building Encrypted Notepad II
 
-You will need Go 1.22+ installed. After cloning the repo, run:
+You will need Go 1.27+ installed. After cloning the repo, run:
 
 ```
 go build

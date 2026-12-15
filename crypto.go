@@ -6,11 +6,11 @@ import (
 
 // EncryptText encrypts plaintext using OpenPGP symmetric encryption with a password.
 // Returns ASCII-armored encrypted text compatible with standard OpenPGP tools.
-func EncryptText(plaintext, password string) (string, error) {
+func EncryptText(plaintext string, password []byte) (string, error) {
 	pgp := crypto.PGP()
 
 	encHandle, err := pgp.Encryption().
-		Password([]byte(password)).
+		Password(password).
 		Compress().
 		New()
 	if err != nil {
@@ -32,11 +32,11 @@ func EncryptText(plaintext, password string) (string, error) {
 
 // DecryptText decrypts ASCII-armored OpenPGP encrypted text using a password.
 // Returns the plaintext content.
-func DecryptText(encryptedText, password string) (string, error) {
+func DecryptText(encryptedText string, password []byte) (string, error) {
 	pgp := crypto.PGP()
 
 	decHandle, err := pgp.Decryption().
-		Password([]byte(password)).
+		Password(password).
 		New()
 	if err != nil {
 		return "", err

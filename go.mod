@@ -1,6 +1,6 @@
 module github.com/ivoras/EncryptedNotepad2
 
-go 1.24.2
+go 1.27
 
 require (
 	github.com/ProtonMail/gopenpgp/v3 v3.3.0
