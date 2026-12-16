@@ -23,6 +23,10 @@ Alpha version 0.6 - major features are done (de/encryption is complete), but the
 
 The experiment has failed. There's not enough interest for this type of paid software. So I've set up automated CI releases. GitHub issues is the only support available.
 
+# The Android version
+
+The Android version doesn't share source with the main desktop one, but is otherwise compatible with it. Since the paid experiment has failed, I have no plans to pay for the Google Play Store to host the app. You're on your own.
+
 # Building Encrypted Notepad II
 
 You will need Go 1.27+ installed. After cloning the repo, run:
