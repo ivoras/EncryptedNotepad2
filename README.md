@@ -11,7 +11,7 @@ This app works on old-fashioned files - not internal databases, not proprietary 
 
 # Current Status
 
-Alpha version 0.6 - major features are done (de/encryption is complete), but there's space for improvement, especially in UX.
+Alpha version 0.7 - encryption is complete; the desktop UI now includes theming, Find & Replace, Markdown preview, and session lock.
 
 # An Experiment in Sustainable Open Source
 
@@ -46,6 +46,8 @@ and run:
 ```
 ./EncryptedNotepad2
 ```
+
+You can open a file from the command line (`EncryptedNotepad2 notes.asc`). Desktop settings are stored in the user config directory (`EncryptedNotepad2/config.json`).
 
 ## Note: Linux dependancies
 
@@ -136,12 +138,13 @@ Maybe - depends if there's a good use case and enough people want it.
 
 When saving in OpenPGP's message format (the `.asc`) files, the mode is dictated by the OpenPGP spec. It is [OCFB-MDC](https://web.archive.org/web/20231230093732/https://articles.59.ca/doku.php?id=pgpfan:mdc). It is an AEAD mode, providing tamper protection as well as encryption.
 
-## Why is the UI clunky / strange / not native?
+## Why is the UI not native?
 
-This one isn't new - the old version was written in Java, and that means it required a JRE to run. The current version is written mostly in Go, with TK for the UI. In that light, the new version is actually lighter-weight.
+The desktop app is written in Go with Tk 9 (the Azure light/dark theme). That keeps a single portable binary without a JRE or Chromium runtime. Native menus, a compact toolbar, Find & Replace, Markdown highlighting/preview, and Light/Dark/System themes are built in.
 
 # Changelog
 
+* v0.7 - Desktop UI overhaul: menu bar, Azure light/dark/system themes, Find & Replace, line numbers, zoom, persistent settings, Markdown highlighting and split preview, password strength meter, Change Password, and session lock / auto-lock
 * v0.6 - Require Go 1.27; wipe session passwords from memory; Windows GUI build (no console); fix Find crash; focus editor on startup; dependency updates
 * v0.5 - Rewritten the desktop app with the TK UI, rewritten the Android app to be native
 * v0.4 - If the filename isn't given a file extension while saving, the default ".asc" extension will be used.

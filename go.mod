@@ -4,12 +4,12 @@ go 1.27
 
 require (
 	github.com/ProtonMail/gopenpgp/v3 v3.5.2
+	github.com/adrg/xdg v0.5.3
 	modernc.org/tk9.0 v1.80.2
 )
 
 require (
 	github.com/ProtonMail/go-crypto v1.5.2 // indirect
-	github.com/adrg/xdg v0.5.3 // indirect
 	github.com/cloudflare/circl v1.6.5 // indirect
 	github.com/disintegration/imaging v1.6.2 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect

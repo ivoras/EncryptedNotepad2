@@ -1,6 +1,11 @@
 package main
 
 import (
+	"math"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
 	"github.com/ProtonMail/gopenpgp/v3/crypto"
 )
 
@@ -53,4 +58,111 @@ func DecryptText(encryptedText string, password []byte) (string, error) {
 	}
 
 	return string(decrypted.Bytes()), nil
+}
+
+// PasswordScore is a length-and-diversity estimate of password strength.
+type PasswordScore struct {
+	Bits    float64
+	Percent int    // 0–100, scaled against ~80 bits
+	Label   string // Empty, Weak, Fair, Good, Strong
+	Rank    int    // 0–4
+}
+
+const (
+	passwordRankEmpty  = 0
+	passwordRankWeak   = 1
+	passwordRankFair   = 2
+	passwordRankGood   = 3
+	passwordRankStrong = 4
+)
+
+var passwordRankLabels = [...]string{"Empty", "Weak", "Fair", "Good", "Strong"}
+
+// ScorePassword estimates entropy from length and character-class diversity.
+func ScorePassword(pw string) PasswordScore {
+	if pw == "" {
+		return PasswordScore{Label: passwordRankLabels[0], Rank: passwordRankEmpty}
+	}
+
+	var lower, upper, digit, special bool
+	for _, r := range pw {
+		switch {
+		case unicode.IsLower(r):
+			lower = true
+		case unicode.IsUpper(r):
+			upper = true
+		case unicode.IsDigit(r):
+			digit = true
+		default:
+			special = true
+		}
+	}
+
+	charset := 0
+	if lower {
+		charset += 26
+	}
+	if upper {
+		charset += 26
+	}
+	if digit {
+		charset += 10
+	}
+	if special {
+		charset += 33
+	}
+	if charset < 2 {
+		charset = 2
+	}
+
+	n := utf8.RuneCountInString(pw)
+	bits := float64(n) * math.Log2(float64(charset))
+
+	rank := passwordRankWeak
+	switch {
+	case bits >= 60 && n >= 12:
+		rank = passwordRankStrong
+	case bits >= 40 && n >= 10:
+		rank = passwordRankGood
+	case bits >= 28 && n >= 8:
+		rank = passwordRankFair
+	}
+
+	percent := int(math.Round(bits * 100 / 80))
+	if percent < 0 {
+		percent = 0
+	}
+	if percent > 100 {
+		percent = 100
+	}
+	if n > 0 && percent == 0 {
+		percent = 5
+	}
+
+	return PasswordScore{
+		Bits:    bits,
+		Percent: percent,
+		Label:   passwordRankLabels[rank],
+		Rank:    rank,
+	}
+}
+
+// PasswordMeetsMinimum reports whether pw satisfies the configured floor.
+// min is one of "off", "fair", "good", "strong" (case-insensitive).
+func PasswordMeetsMinimum(pw, min string) bool {
+	if pw == "" {
+		return false
+	}
+	need := passwordRankWeak
+	switch strings.ToLower(strings.TrimSpace(min)) {
+	case "", "off", "weak":
+		need = passwordRankWeak
+	case "fair":
+		need = passwordRankFair
+	case "good":
+		need = passwordRankGood
+	case "strong":
+		need = passwordRankStrong
+	}
+	return ScorePassword(pw).Rank >= need
 }
