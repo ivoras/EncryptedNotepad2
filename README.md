@@ -21,17 +21,7 @@ Alpha version 0.6 - major features are done (de/encryption is complete), but the
 
 > Encrypted Notepad II is my experiment in combining Open Source with a business model. The source code in its entirety is on GitHub, but the binaries are not. If you want to build them yourself, you are welcome to. If Linux distro maintainers want to include it, they are also welcome to. But if you want to download binaries for Windows, Android, or even Linux (and possibly MacOS and IOS too) - I'm going to charge for that. Not as a subscription, but as a one-time payment with a lifetime of upgrades.
 
-The experiment has failed. There's not enough interest for this type of paid software. So I've set up automated CI releases.
-
-# Downloading Encrypted Notepad II
-
-[Here is a link where you can buy binaries and priority support for Encrypted Notepad II](https://payhip.com/b/q9s7S). By buying this product you support its future development, and get this in return:
-
-* Windows, Linux, and Android versions of the software (OS X and iOS will be provided if there's enough interest)
-* Lifetimes of updates for those binaries, for a single payment
-* Priority support for any issues.
-
-This is an open source app developed on GitHub. What you are buying here are the binaries and priority support. If you know how to, you can always build your own binaries from source.
+The experiment has failed. There's not enough interest for this type of paid software. So I've set up automated CI releases. GitHub issues is the only support available.
 
 # Building Encrypted Notepad II
 
